@@ -920,11 +920,32 @@ generate_base_plot <- function(item, input, agro_params = NULL, palette = "YlOrR
   }
 }
 
+# The Export Styler's Legend Position choices.
+STYLER_LEGEND_POSITIONS <- c("Right" = "right", "Bottom" = "bottom", "Left" = "left",
+                             "Top" = "top", "None" = "none")
+
+# The legend layout an export item is drawn with unless the Export Styler sets
+# another, as the styler controls' values: a paired comparison's shared legend
+# beneath its two panels, horizontal, with rotated labels; a plot's where its
+# builder put it on screen (beneath the CV Distance Match); otherwise on the
+# right. `p_obj` is the item's figure (a plot item's stored ggplot).
+export_legend_defaults <- function(item_type, p_obj = NULL) {
+  if (identical(item_type, "map_combined")) {
+    return(list(pos = "bottom", dir = "horizontal", angle = "90"))
+  }
+  own <- if (identical(item_type, "plot") && inherits(p_obj, "ggplot")) p_obj$theme$legend.position
+  list(pos = if (is.character(own) && length(own) == 1L && own %in% STYLER_LEGEND_POSITIONS) own else "right",
+       dir = "auto", angle = "0")
+}
+
 # Apply the Export Styler's controls to a base plot. Sizes are points and
 # margins are millimetres, both physical: the figure therefore looks the same
 # whether it is rasterised for the preview or written at 300/600 dpi, provided
 # the device's resolution reaches showtext (with_showtext_dpi, global_utils.R).
-apply_styler_theme <- function(p_obj, input, item_label = "", item_type = "plot") {
+# `item_legend` draws the legend as the item puts it (export_legend_defaults),
+# whatever the styler's legend controls hold.
+apply_styler_theme <- function(p_obj, input, item_label = "", item_type = "plot",
+                               item_legend = FALSE) {
   req(p_obj)
 
   s_title <- input$styler_title_size %||% 16
@@ -935,20 +956,25 @@ apply_styler_theme <- function(p_obj, input, item_label = "", item_type = "plot"
   s_leg   <- input$styler_legend_size %||% 10
 
   font_f <- input$styler_font_family %||% "sans"
-  
-  is_combined <- identical(item_type, "map_combined")
-  leg_pos <- input$styler_legend_pos %||% (if (is_combined) "bottom" else "right")
-  leg_dir <- input$styler_legend_dir %||% (if (is_combined) "horizontal" else "auto")
+
+  # Each legend control, else the item's own layout.
+  own <- export_legend_defaults(item_type, p_obj)
+  chosen <- if (!isTRUE(item_legend)) {
+    list(pos = input$styler_legend_pos, dir = input$styler_legend_dir,
+         angle = input$styler_legend_text_angle)
+  }
+  leg_pos <- chosen$pos %||% own$pos
+  leg_dir <- chosen$dir %||% own$dir
   if (leg_dir == "auto") {
     leg_dir <- if (leg_pos %in% c("bottom", "top")) "horizontal" else "vertical"
   }
-  leg_text_angle <- as.numeric(input$styler_legend_text_angle %||% (if (is_combined) 90 else 0))
+  leg_text_angle <- as.numeric(chosen$angle %||% own$angle)
 
   style_pane <- function(p, label, is_combined_pane = FALSE) {
-    f_title <- label
-    f_x <- if(isTruthy(input$styler_x_title)) input$styler_x_title else NULL
-    f_y <- if(isTruthy(input$styler_y_title)) input$styler_y_title else NULL
-    
+    # Only a typed axis title replaces the plot's own: labs(x = NULL) would
+    # remove it.
+    f_axes <- Filter(isTruthy, list(x = input$styler_x_title, y = input$styler_y_title))
+
     key_size <- input$styler_legend_key_size %||% 1.0
     margin_t <- input$styler_margin_t %||% 10
     margin_r <- input$styler_margin_r %||% 10
@@ -999,7 +1025,7 @@ apply_styler_theme <- function(p_obj, input, item_label = "", item_type = "plot"
         )
       ) +
       do.call(theme, legend_theme) +
-      labs(title = f_title, x = f_x, y = f_y)
+      do.call(labs, c(list(title = label), f_axes))
   }
 
   if (item_type == "map_combined") {
@@ -1031,9 +1057,11 @@ apply_styler_theme <- function(p_obj, input, item_label = "", item_type = "plot"
   }
 }
 
-generate_styled_plot <- function(item, input, agro_params = NULL, palette = "YlOrRd") {
+generate_styled_plot <- function(item, input, agro_params = NULL, palette = "YlOrRd",
+                                 item_legend = FALSE) {
   base_p <- generate_base_plot(item, input, agro_params, palette)
-  apply_styler_theme(base_p, input, item_label = item$label, item_type = item$type)
+  apply_styler_theme(base_p, input, item_label = item$label, item_type = item$type,
+                     item_legend = item_legend)
 }
 
 get_stat_letters <- function(df, var_name, group_col, test_type) {

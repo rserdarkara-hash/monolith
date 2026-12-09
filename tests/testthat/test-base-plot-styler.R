@@ -418,9 +418,26 @@ test_that("an empty styler input falls back to the documented defaults", {
   expect_equal(th$legend.direction, "vertical")
   expect_equal(th$legend.text$angle, 0)
   expect_equal(as.numeric(th$legend.key.size), 1)
-  # No axis-title override means the plot keeps its own mapping-derived labels.
-  expect_null(res$labels$x)
-  expect_null(res$labels$y)
+})
+
+test_that("an empty axis-title box keeps the plot's own axis titles", {
+  # The builders name their axes (units, scale, which axis is observed); the
+  # resolved labels are read off the built plot, where a removed title is NULL.
+  own <- styler_plot() + ggplot2::labs(x = "Distance (m)", y = "Semivariance")
+  built_labels <- function(input) {
+    ggplot2::ggplot_build(apply_styler_theme(own, input, item_label = "t"))$plot$labels
+  }
+  # An empty text box reads "" in the app, NULL before the styler is opened.
+  for (inp in list(modifyList(mock_input_full, list(styler_x_title = "", styler_y_title = "")),
+                   mock_input_minimal)) {
+    lab <- built_labels(inp)
+    expect_equal(lab$x, "Distance (m)")
+    expect_equal(lab$y, "Semivariance")
+  }
+  # A typed title replaces only its own axis.
+  lab <- built_labels(modifyList(mock_input_full, list(styler_y_title = "")))
+  expect_equal(lab$x, "X Axis")
+  expect_equal(lab$y, "Semivariance")
 })
 
 test_that("legend placement, direction and text angle reach the theme", {
@@ -458,6 +475,39 @@ test_that("legend placement, direction and text angle reach the theme", {
   expect_null(th0$legend.text$vjust)
 })
 
+test_that("an exported plot keeps the legend placement its builder gave it", {
+  xy <- as.matrix(expand.grid(x = seq(0, 900, 100), y = seq(0, 900, 100)))
+  D <- as.matrix(expand.grid(x = seq(0, 900, 50), y = seq(0, 900, 50)))
+  des <- cv_distance_summary(xy, rep_len(1:5, nrow(xy)), D, units = "m")
+  cv_plot <- build_cv_distance_plot(list(Actual = des), title = "t")
+  # The CV Distance Match is drawn with its legend beneath its panels on screen.
+  expect_identical(export_legend_defaults("plot", cv_plot), list(pos = "bottom", dir = "auto", angle = "0"))
+  # A builder that leaves the legend alone, a map and a paired comparison.
+  expect_identical(export_legend_defaults("plot", styler_plot())$pos, "right")
+  expect_identical(export_legend_defaults("map", cv_plot)$pos, "right")
+  expect_identical(export_legend_defaults("map_combined"), list(pos = "bottom", dir = "horizontal", angle = "90"))
+  # A placement the Legend Position control does not offer is not passed to it.
+  inside <- styler_plot() + ggplot2::theme(legend.position = "inside")
+  expect_identical(export_legend_defaults("plot", inside)$pos, "right")
+
+  # The styler not yet opened (every control NULL): the plot's own placement.
+  th <- apply_styler_theme(cv_plot, mock_input_minimal, item_type = "plot")$theme
+  expect_equal(th$legend.position, "bottom")
+  expect_equal(th$legend.direction, "horizontal")
+  # An open styler's controls win...
+  styled_left <- modifyList(mock_input_full, list(styler_legend_pos = "left", styler_legend_dir = "vertical",
+                                                  styler_legend_text_angle = 45))
+  th_s <- apply_styler_theme(cv_plot, styled_left, item_type = "plot")$theme
+  expect_equal(c(th_s$legend.position, th_s$legend.direction), c("left", "vertical"))
+  expect_equal(th_s$legend.text$angle, 45)
+  # ...except in a batch export, whose items keep their own layout whatever the
+  # controls last held (they describe the item last styled).
+  item <- list(type = "plot", obj = cv_plot, label = "CV Distance Match")
+  th_b <- generate_styled_plot(item, styled_left, item_legend = TRUE)$theme
+  expect_equal(c(th_b$legend.position, th_b$legend.direction), c("bottom", "horizontal"))
+  expect_equal(th_b$legend.text$angle, 0)
+})
+
 test_that("map_combined assembles two named panes on its own legend defaults", {
   p_obj <- list(p1 = styler_plot(),
                 p2 = ggplot2::ggplot(mtcars, ggplot2::aes(hp, qsec)) + ggplot2::geom_point())
@@ -485,6 +535,13 @@ test_that("map_combined assembles two named panes on its own legend defaults", {
                mock_input_full$styler_legend_key_size * 0.6)
   expect_equal(as.numeric(res_f[[1]]$theme$plot.margin),
                c(10, 10, 10, 15) * 0.3)
+
+  # A batch export keeps the pair's own layout whatever the controls hold.
+  res_b <- apply_styler_theme(p_obj, mock_input_full, item_label = "Combined",
+                              item_type = "map_combined", item_legend = TRUE)
+  expect_equal(res_b$theme$legend.position, "bottom")
+  expect_equal(res_b$theme$legend.direction, "horizontal")
+  expect_equal(res_b$theme$legend.text$angle, 90)
 })
 
 # ── A surface drawn from its localities' own rasters ───────────────────────

@@ -265,20 +265,12 @@
     }
   }, ignoreNULL = FALSE)
   
-  # Legend placement follows the item's shape: a paired comparison map takes a
-  # horizontal legend underneath, everything else the right-hand default.
-  # Re-applied after the remembered config is replayed over the new modal.
-  item_legend_defaults <- function(item) {
-    combined <- identical(item$type, "map_combined")
-    list(pos = if (combined) "bottom" else "right",
-         dir = if (combined) "horizontal" else "auto",
-         angle = if (combined) "90" else "0")
-  }
-
+  # Legend placement follows the item (export_legend_defaults()), re-applied
+  # after the remembered config is replayed over the new modal.
   apply_item_legend_defaults <- function() {
     item <- tryCatch(rv$export_registry[[active_styler_item()]], error = function(e) NULL)
     if (is.null(item)) return(invisible(NULL))
-    d <- item_legend_defaults(item)
+    d <- export_legend_defaults(item$type, item$obj)
     updateSelectInput(session, "styler_legend_pos", selected = d$pos)
     updateSelectInput(session, "styler_legend_dir", selected = d$dir)
     updateSelectInput(session, "styler_legend_text_angle", selected = d$angle)
@@ -490,7 +482,7 @@
     }
     image_only_map <- !has_raster &&
       !is.null(styler_item) && styler_item$type %in% c("map", "map_combined")
-    legend_defaults <- item_legend_defaults(styler_item)
+    legend_defaults <- export_legend_defaults(styler_item$type, styler_item$obj)
 
     showModal(modalDialog(
       title = "Monolith Export Styler",
@@ -576,7 +568,7 @@
                             hr(),
                             h4("Layout & Spacing"),
                             selectInput("styler_legend_pos", "Legend Position",
-                                        choices = c("Right" = "right", "Bottom" = "bottom", "Left" = "left", "Top" = "top", "None" = "none"),
+                                        choices = STYLER_LEGEND_POSITIONS,
                                         selected = legend_defaults$pos),
                             selectInput("styler_legend_dir", "Legend Orientation",
                                         choices = c("Automatic" = "auto", "Horizontal" = "horizontal", "Vertical" = "vertical"),
@@ -908,10 +900,13 @@
               filename <- write_item_geotiffs(item, temp_dir, tools::file_path_sans_ext(filename),
                                               merge = identical(ext, "tif"))
             } else {
+              # Each figure keeps its own legend placement: the styler's
+              # legend controls describe the item last styled.
               p <- generate_styled_plot(
                 item, input,
                 agro_params = export_class_params(item),
-                palette = export_palette()
+                palette = export_palette(),
+                item_legend = TRUE
               )
               export_plot_to_file(p, file.path(temp_dir, filename), ext, input)
             }

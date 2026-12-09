@@ -116,8 +116,8 @@ against the same frozen data.
 
 | Source file | md5 |
 |---|---|
-| `sample_data/samp_data_1.xlsx` | `eb4b4e853b440c25abbb128ce7d2a297` |
-| `sample_data/samp_var_list.xlsx` | `d4b8987cc984b3e0e6949a32f66b38da` |
+| `sample_data/samp_data_1.xlsx` | `8035ddcd15906fa135a24b677e208846` |
+| `sample_data/samp_var_list.xlsx` | `03fc59c569cfcd46653a2817138c0e08` |
 
 `golden_meta.rds` carries the same provenance in machine-readable form.
 

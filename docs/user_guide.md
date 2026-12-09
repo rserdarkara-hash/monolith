@@ -340,7 +340,8 @@ The Export Registry standardizes outputs for reports and presentations.
    - Advanced options give individual size and orientation control over every figure element, and the configuration can be saved for future sessions.
    - Sizes are **points** and margins are **millimetres**, both physical: a 16 pt title is 16 pt on the page. Nothing is rescaled at export time, so the size you set is the size you get at any DPI and any export dimensions.
    - The **preview is the export figure**, drawn at the width and height you set and then scaled as a whole to fit the preview pane. Nothing is cropped: if an axis label is crowded or clipped in the preview it will be crowded or clipped in the file, so widen the figure, shrink the type, or angle the labels until the preview looks right.
-   - **Legend placement follows the item.** An Actual vs Predicted comparison opens with a horizontal legend beneath its two panels; every other item opens with the legend on the right. A position you set by hand lasts until the styler closes, and a configuration loaded with **Load Config** overrides the default.
+   - **Legend placement follows the item.** An Actual vs Predicted comparison opens with a horizontal legend beneath its two panels, the CV Distance Match with its legend beneath the plot as on screen, and every other item with the legend on the right. A position you set by hand lasts until the styler closes, and a configuration loaded with **Load Config** overrides the default. A batch export draws every item with its own placement.
+   - An empty **X-Axis Label** or **Y-Axis Label** keeps the figure's own axis title.
 
 **3. DPI configuration**
    - Set **Export DPI** under **Output Quality** (72 to 600, default 300): 72 for quick sharing, 300 for internal reports and printing, 600 for journal submission.
